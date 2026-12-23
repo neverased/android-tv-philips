@@ -1,0 +1,35 @@
+--- a/launcher/app/src/main/AndroidManifest.xml
++++ b/launcher/app/src/main/AndroidManifest.xml
+@@ -64,7 +64,7 @@
+          name contains a colon: Xiaomi MFTP0 (Android 9) PowerManagerService's STR handler skips
+          processes with a colon in canBeKilledBySTR, so the launcher survives standby (#1434). -->
+     <application
+-        android:label="CleanYourTV"
++        android:label="CleanYourTV Home"
+         android:icon="@mipmap/ic_launcher"
+         android:banner="@drawable/banner"
+         android:theme="@style/Theme.TvHome"
+@@ -81,6 +81,11 @@
+             android:clearTaskOnLaunch="true"
+             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode"
+             android:screenOrientation="landscape">
++            <intent-filter android:priority="2">
++                <action android:name="android.intent.action.MAIN" />
++                <category android:name="android.intent.category.HOME" />
++                <category android:name="android.intent.category.DEFAULT" />
++            </intent-filter>
+             <!-- Listed in the TV's own app list, so it can be opened from the stock home screen too. -->
+             <intent-filter>
+                 <action android:name="android.intent.action.MAIN" />
+--- a/launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java
++++ b/launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java
+@@ -1835,7 +1835,8 @@
+     @Override
+     @SuppressWarnings("deprecation")
+     public void onBackPressed() {
+-        finish();  // In the preview, Back leaves the app.
++        // Home screen: Back goes nowhere, unless back_opens_clock is on.
++        if (backOpensClock) startActivity(new Intent(this, ClockActivity.class));
+     }
+
+     // ---- glass highlight -------------------------------------------------------------------------

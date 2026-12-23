@@ -1,0 +1,393 @@
+--- a/launcher/app/src/main/AndroidManifest.xml
++++ b/launcher/app/src/main/AndroidManifest.xml
+@@ -9,21 +9,6 @@
+
+     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+-    <!-- Needed since Android 10 to read the Wi-Fi network name for the network pill. Never requested at
+-         runtime: build-and-install grants it with pm grant, so lint's Android 12 "ask for COARSE with
+-         FINE" rule does not apply here. -->
+-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"
+-        tools:ignore="CoarseFineLocation" />
+-    <!-- Puts the remote's accessibility helpers back after a force stop of this app took them off the enabled
+-         list (ServiceRepair). Granted with pm grant by build-and-install when a helper is enabled. -->
+-    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
+-        tools:ignore="ProtectedPermissions" />
+-    <!-- Only so Hisense's Launch Management can list the launcher (BootListing below); nothing runs at boot. -->
+-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+-    <!-- YaOS (Yandex TV OS): HDMI, AV and the tuner all play in com.yandex.tv.live, whose activities require
+-         this permission (protection level normal, so it is granted at install). Ignored on other TVs. -->
+-    <uses-permission android:name="yandex.tv.permission.ACCESS_TV_SOURCE" />
+-
+     <!-- Android 11+ package visibility: lets the launcher list the TV apps it shows as tiles, and the
+          apps that declare a module card (docs/specs/card.md). -->
+     <queries>
+@@ -79,7 +64,7 @@
+          name contains a colon: Xiaomi MFTP0 (Android 9) PowerManagerService's STR handler skips
+          processes with a colon in canBeKilledBySTR, so the launcher survives standby (#1434). -->
+     <application
+-        android:label="@string/app_name"
++        android:label="CleanYourTV"
+         android:icon="@mipmap/ic_launcher"
+         android:banner="@drawable/banner"
+         android:theme="@style/Theme.TvHome"
+@@ -96,18 +81,6 @@
+             android:clearTaskOnLaunch="true"
+             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode"
+             android:screenOrientation="landscape">
+-            <!-- CVTE firmware (ro.CVT_EN_COMMON_HOME_INTENT=1) sends the Home key and boot as MAIN + HOME +
+-                 COMMON_HOME, which only matches a filter that lists both (#1201). In this one filter, not a second
+-                 one: a plain HOME intent still matches it, and a second filter could list this activity twice. -->
+-            <intent-filter>
+-                <action android:name="android.intent.action.MAIN" />
+-                <category android:name="android.intent.category.HOME" />
+-                <category android:name="android.intent.category.COMMON_HOME" />
+-                <category android:name="android.intent.category.DEFAULT" />
+-                <!-- ColorOS TV: boot only promotes a HOME that declares this category.
+-                     docs/devices/oppo-k9-55-oppocnm632.md (prior art: aerial-tv oppo-coloros-tv.md). -->
+-                <category android:name="com.heytap.tv.launcher.category.MODERN_HOME" />
+-            </intent-filter>
+             <!-- Listed in the TV's own app list, so it can be opened from the stock home screen too. -->
+             <intent-filter>
+                 <action android:name="android.intent.action.MAIN" />
+@@ -120,23 +93,10 @@
+             android:exported="false"
+             android:excludeFromRecents="true"
+             android:screenOrientation="landscape" />
+-        <!-- The system input switcher (com.android.tv.action.VIEW_INPUTS), which is what the remote's Input
+-             button becomes through the TV's Live TV app or InputKeyService. Disabled here and switched on by
+-             MainActivity only while handle_view_inputs is true (config.xml or a theme), for sets whose stock
+-             launcher was the only handler of the action (Hisense huangshan, Android TV 10): kept off, a TV with
+-             its own input picker never sees a second candidate and a chooser. -->
+         <activity
+             android:name=".InputsRequestActivity"
+-            android:exported="true"
+-            android:enabled="false"
+-            android:excludeFromRecents="true"
+-            android:noHistory="true"
+-            android:theme="@android:style/Theme.NoDisplay">
+-            <intent-filter>
+-                <action android:name="com.android.tv.action.VIEW_INPUTS" />
+-                <category android:name="android.intent.category.DEFAULT" />
+-            </intent-filter>
+-        </activity>
++            android:exported="false"
++            android:enabled="false" />
+         <!-- Remote Settings button panel (settings_key_panel); own task so the app behind stays put.
+              No screenOrientation: a translucent activity may not request one on Android 8.0 (API 26),
+              which throws IllegalStateException in onCreate (#1122); a TV is landscape anyway. -->
+@@ -154,38 +114,6 @@
+             android:taskAffinity=""
+             android:excludeFromRecents="true"
+             android:theme="@style/Theme.TvHome" />
+-        <!-- Home button for remotes that send KEYCODE_ALL_APPS (Xiaomi). Opt-in: HOME_KEY_SERVICE=1
+-             build-and-install.sh; see HomeKeyService. -->
+-        <service
+-            android:name=".HomeKeyService"
+-            android:label="@string/home_key_name"
+-            android:directBootAware="true"
+-            android:exported="true"
+-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+-            <intent-filter>
+-                <action android:name="android.accessibilityservice.AccessibilityService" />
+-            </intent-filter>
+-            <meta-data
+-                android:name="android.accessibilityservice"
+-                android:resource="@xml/home_key_service" />
+-        </service>
+-
+-        <!-- market://launch?id=<package>: package-name app launches from the Android TV Remote service
+-             (Home Assistant android_tv_remote), normally served by the stock launcher. -->
+-        <activity
+-            android:name=".AppLaunchActivity"
+-            android:exported="true"
+-            android:excludeFromRecents="true"
+-            android:noHistory="true"
+-            android:theme="@android:style/Theme.NoDisplay">
+-            <intent-filter>
+-                <action android:name="android.intent.action.VIEW" />
+-                <category android:name="android.intent.category.DEFAULT" />
+-                <category android:name="android.intent.category.BROWSABLE" />
+-                <data android:scheme="market" android:host="launch" />
+-            </intent-filter>
+-        </activity>
+-
+         <!-- The same clock, started by Home itself after home_idle_clock_minutes without input. -->
+         <activity
+             android:name=".ClockActivity"
+@@ -194,87 +122,5 @@
+             android:noHistory="true"
+             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
+-        <!-- stock_home_redirect at boot: HomeKeyService opens this invisible activity once, so the screen behind
+-             it sends a window event when it closes (HomeKeyService.probeAtBoot). -->
+-        <activity
+-            android:name=".ProbeActivity"
+-            android:exported="false"
+-            android:excludeFromRecents="true"
+-            android:noHistory="true"
+-            android:taskAffinity=""
+-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+-
+-        <!-- Screensaver: pick it in Settings, or `settings put secure screensaver_components
+-             com.gathin.tvhome/.ClockDream` over adb. -->
+-        <service
+-            android:name=".ClockDream"
+-            android:label="@string/dream_name"
+-            android:exported="true"
+-            android:permission="android.permission.BIND_DREAM_SERVICE">
+-            <intent-filter>
+-                <action android:name="android.service.dreams.DreamService" />
+-                <category android:name="android.intent.category.DEFAULT" />
+-            </intent-filter>
+-        </service>
+-
+-        <!-- tools/theme.sh writes the theme through this where the shell can't reach Android/data;
+-             see ThemeProvider. WRITE_SECURE_SETTINGS: the adb shell has it, ordinary apps don't. -->
+-        <provider
+-            android:name=".ThemeProvider"
+-            android:authorities="${applicationId}.theme"
+-            android:exported="true"
+-            android:permission="android.permission.WRITE_SECURE_SETTINGS" />
+-
+-        <!-- The remote's Input button (KEYCODE_TV or KEYCODE_TV_INPUT) opens the input switcher, and input_key_keycodes and
+-         app_keys (config.xml or a theme) bring back other remote buttons; see InputKeyService. -->
+-        <!-- Bound again by the system after a force stop, which restarts Home on firmware that kills
+-             third-party apps (TCL tc8000_ay30a2). It reads no notification.
+-             cmd notification allow_listener com.gathin.tvhome/.GuardRevival -->
+-        <service
+-            android:name=".GuardRevival"
+-            android:directBootAware="true"
+-            android:exported="true"
+-            android:label="@string/home_key_name"
+-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+-            <intent-filter>
+-                <action android:name="android.service.notification.NotificationListenerService" />
+-            </intent-filter>
+-        </service>
+-        <receiver
+-            android:name=".GuardConfig"
+-            android:exported="true"
+-            android:permission="android.permission.WRITE_SECURE_SETTINGS">
+-            <intent-filter>
+-                <action android:name="com.gathin.tvhome.GUARD" />
+-            </intent-filter>
+-        </receiver>
+-
+-        <!-- Does nothing. Hisense songshan (Android 11) lets a third-party app's process start in the background,
+-             which the remote's accessibility helpers need after a restart, only when the app is switched on in
+-             Device Assistant > App Manager > Self-launched applications, and that screen lists only apps with a
+-             BOOT_COMPLETED receiver that the manifest declares enabled; the state an app sets at run time does not
+-             count (#3304). So it is disabled in every build but one made with BOOT_LISTING=1 (build-and-install),
+-             and changes nothing on other TVs. -->
+-        <receiver
+-            android:name=".BootListing"
+-            android:enabled="${bootListing}"
+-            android:exported="false">
+-            <intent-filter>
+-                <action android:name="android.intent.action.BOOT_COMPLETED" />
+-            </intent-filter>
+-        </receiver>
+-
+-        <service
+-            android:name=".InputKeyService"
+-            android:exported="false"
+-            android:label="@string/app_name"
+-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+-            <intent-filter>
+-                <action android:name="android.accessibilityservice.AccessibilityService" />
+-            </intent-filter>
+-            <meta-data
+-                android:name="android.accessibilityservice"
+-                android:resource="@xml/input_key_service" />
+-        </service>
+     </application>
+ </manifest>
+--- a/launcher/app/src/main/res/values/config.xml
++++ b/launcher/app/src/main/res/values/config.xml
+@@ -18,10 +18,18 @@
+
+     <!-- Apps pinned to the dock row at the bottom, in this order. Missing apps are skipped. -->
+     <string-array name="dock_apps">
++        <item>org.droidtv.playtv</item>
+         <item>com.netflix.ninja</item>
++        <item>com.google.android.youtube.tv</item>
++        <item>com.disney.disneyplus</item>
++        <item>com.wbd.stream</item>
++        <item>com.canal.android.canal</item>
++        <item>pl.tvn.player.tv</item>
++        <item>com.tvp.vodtv.tv</item>
+         <item>com.amazon.amazonvideo.livingroom</item>
+-        <item>com.google.android.youtube.tv</item>
+-        <item>in.startv.hotstar</item>
++        <item>com.apple.atve.androidtv.appletv</item>
++        <item>com.elevensportsnetwork.elevenpoland</item>
++        <item>org.droidtv.channels</item>
+     </string-array>
+     <!-- With fewer dock_apps than columns (or a dock app that is not installed), the free dock slots take
+          the first grid apps, so the dock never shows a gap. false leaves them empty (#162); a theme can
+@@ -30,12 +38,23 @@
+
+     <!-- Apps never shown as tiles (e.g. the Live TV app, which the Inputs menu already covers). -->
+     <string-array name="hidden_apps">
+-        <item>com.mediatek.wwtv.tvcenter</item>
+-        <item>com.mitv.gallery</item>
++        <item>org.droidtv.demome</item>
++        <item>org.droidtv.eum</item>
++        <item>org.droidtv.nettvrecommender</item>
++        <item>org.droidtv.nettv.market</item>
++        <item>com.android.vending</item>
++        <item>com.google.android.music</item>
++        <item>com.google.android.play.games</item>
++        <item>com.google.android.videos</item>
++        <item>com.google.android.youtube.tvmusic</item>
++        <item>com.phorus.playfi.tv</item>
++        <item>com.vewd.core.browserui</item>
++        <item>com.viaplay.android</item>
++        <item>org.droidtv.contentexplorer</item>
+     </string-array>
+
+     <!-- The TV's Live TV / tuner app, offered at the end of the Inputs menu. Leave empty to omit. -->
+-    <string name="live_tv_package" translatable="false">com.mediatek.wwtv.tvcenter</string>
++    <string name="live_tv_package" translatable="false">org.droidtv.playtv</string>
+
+     <!-- Open the Live TV app above the first time Home comes up after the TV is switched on, for sets that are
+          mostly used for broadcast TV. Once per boot: Home after that stays Home. Can also be set with
+@@ -85,14 +104,18 @@
+          opens that URI in the package instead (ACTION_VIEW): Bbox TV's live channels are
+          fr.bouyguestelecom.tv.bbui=view:bbox://live. -->
+     <string-array name="launch_actions">
++        <item>org.droidtv.channels=org.droidtv.intent.action.CHANLIST</item>
+     </string-array>
+
+     <!-- A tile's name instead of the app's own: "package=Name". It also shows above the dock. -->
+     <string-array name="app_labels">
++        <item>org.droidtv.playtv=Telewizja naziemna</item>
++        <item>org.droidtv.channels=Lista kanałów</item>
+     </string-array>
+     <!-- A tile's artwork instead of the app's banner: "package=drawable", a banner_* drawable bundled with the
+          launcher (res/drawable). banner_tv is a magenta field with the Live TV glyph. -->
+     <string-array name="app_banners">
++        <item>org.droidtv.playtv=banner_tv</item>
+     </string-array>
+
+     <!-- TVs with no TvInputManager have no HDMI list to read, but their own source-selection panel
+@@ -129,7 +152,7 @@
+          "key_filter"). Some firmware (TCL Google TV on Android 12) drops key auto-repeat once ANY service
+          filters keys, so long-pressing volume only steps once: set false and the service keeps running but
+          stops filtering, which brings repeat back at the price of the remote buttons below doing nothing. -->
+-    <bool name="key_filter">true</bool>
++    <bool name="key_filter">false</bool>
+
+     <!-- With key_filter on, true makes HomeKeyService and InputKeyService stop filtering keys while a game
+          controller is connected, so games see its buttons (Steam Link with an Xbox controller on a TCL G07
+@@ -335,7 +358,7 @@
+     <!-- The dock as its own row: a lighter band, no names under the tiles, parked low on the screen with the top
+          shelf above it. false makes the dock apps simply the first tiles of one plain grid (still in dock_apps
+          order, no empty slots), with names under every tile and the glow behind every focused tile. -->
+-    <bool name="dock_row">true</bool>
++    <bool name="dock_row">false</bool>
+     <!-- Inputs, Wi-Fi and Settings folded into one round gear at the top right, like Google TV: OK drops a menu
+          with the three, hold OK keeps the launcher menu. Off by default; a theme can set "top_menu": true. -->
+     <bool name="top_menu">false</bool>
+@@ -384,18 +407,18 @@
+          of white for both. Can also be set with "wifi_status_warnings": true in a theme's config.json. -->
+     <bool name="wifi_status_warnings">false</bool>
+     <!-- The app library as a round button in the top bar, beside Settings (app_library must be on too). -->
+-    <bool name="library_button">false</bool>
++    <bool name="library_button">true</bool>
+     <!-- The App library pill after the last Home row. false hides it while library_button is on, so the top-bar
+          button stays the way in, and Down from the last row stays put as with app_library off. Can also be set
+          with "show_library_pill": false in a theme's config.json. -->
+-    <bool name="show_library_pill">true</bool>
++    <bool name="show_library_pill">false</bool>
+     <!-- With icon_only_buttons: keep the network name on the Wi-Fi pill up to this width in dp, cut with an ellipsis.
+          0 leaves the Wi-Fi pill as an icon. -->
+     <integer name="wifi_label_width">0</integer>
+
+     <!-- The Wi-Fi/Ethernet pill in the top bar. false hides it (on Android 14 with Location off it can
+          only say "Wi-Fi", not the network name). Can also be set with "show_network_pill" in a theme. -->
+-    <bool name="show_network_pill">true</bool>
++    <bool name="show_network_pill">false</bool>
+     <!-- Apps shown as round buttons with their own logo in the top bar, left of the network pill, in this order.
+          They leave the grid. Missing apps are skipped. Can also be set with "top_bar_apps" in a theme. -->
+     <string-array name="top_bar_apps" translatable="false">
+@@ -416,7 +439,7 @@
+     <bool name="inputs_cec_state_only">false</bool>
+     <!-- Names under every tile, not only the focused one: unfocused names stay dimmed, the focused one is full white.
+          With dock_row the band grows down to hold the dock's names too. -->
+-    <bool name="always_show_names">false</bool>
++    <bool name="always_show_names">true</bool>
+     <!-- Wallpapers decode as RGB_565 (2 bytes a pixel, 4 MB at 1080p), which bands dark gradients such as a night
+          sky, most of all under wallpaper_dim. true decodes them in 32-bit colour: 8 MB, for TVs with 2 GB or more. -->
+     <bool name="wallpaper_true_color">false</bool>
+@@ -438,11 +461,11 @@
+
+     <!-- Grid rows left visible under the dock on the home screen. 0 = dock sits at the very bottom. Tiles shrink if
+          the dock, its title and this many rows would not otherwise fit the screen height. -->
+-    <integer name="rows_below_dock">0</integer>
++    <integer name="rows_below_dock">2</integer>
+
+     <!-- The focused dock app's name in large type above the dock. false keeps only the glow, which leaves room
+          for bigger tiles when rows_below_dock is 2 or 3. -->
+-    <bool name="dock_title">true</bool>
++    <bool name="dock_title">false</bool>
+
+     <!-- Tiles per row in the grid; the dock always has this many slots. Tiles are 180dp wide at 4 columns and
+          shrink to fit from 5 up (about 144dp at 5, 117dp at 6 on a 1080p TV). -->
+@@ -457,7 +480,7 @@
+     <bool name="show_home_settings_shortcut">false</bool>
+
+     <!-- Installed launchable apps, including ordinary Android apps. Also settable in config.json. -->
+-    <bool name="app_library">false</bool>
++    <bool name="app_library">true</bool>
+     <!-- Every app tile is its icon on a card tinted from that icon, name only under the focused tile,
+          instead of each app's own banner. Off by default; a theme can set "uniform_tiles": true. -->
+     <bool name="uniform_tiles">false</bool>
+@@ -467,7 +490,7 @@
+     <!-- OK opens every app in the library, not only the apps on Home: for a library that holds the apps a theme
+          keeps off Home with hidden_apps. Hold OK still offers Add to Home. app_library_selection wins when both are
+          on. Off by default; a theme can set "library_ok_opens": true (also needs app_library). -->
+-    <bool name="library_ok_opens">false</bool>
++    <bool name="library_ok_opens">true</bool>
+
+     <!-- Apps pre-seeded into the App library's "added" set at startup (config.xml library_apps, or a theme's
+          config.json). They show on Home as if the owner had added them in the App library UI, and stay
+@@ -488,14 +511,14 @@
+
+     <!-- Module cards: an app that declares a card (docs/specs/card.md) can stand in for its tile with its own
+          label, caption and glow colour, once you answer Show on the prompt. false: never look for cards or ask. -->
+-    <bool name="module_cards">true</bool>
++    <bool name="module_cards">false</bool>
+
+     <!-- Reduced motion: for TVs whose GPU cannot keep up (MediaTek MT5895 on Android 10 is the known case).
+          true keeps the GPU drawing path but calms the movement and draws far fewer frames: the highlight
+          slides with no bounce and settles within 5 frames, every animation lasts 90 ms or less, names, top
+          shelf, glow and highlight appear instead of fading, and there is no tile entrance. Set it
+          here or with "reduced_motion": true in a theme's config.json; false keeps the normal motion. -->
+-    <bool name="reduced_motion">false</bool>
++    <bool name="reduced_motion">true</bool>
+
+     <!-- The glass highlight springs past the tile it moves to and the focused tile zooms past its size
+          before settling. false: both go straight there, with no bounce, while scrolling stays smooth
+@@ -551,7 +574,7 @@
+          instead of dimming and fading back in. Each frame of that fade repaints the whole screen, about 40 per key
+          press, which a slow GPU such as the Mali-G52 cannot keep up with. Can also be set with "glow_snap" in a
+          theme's config.json. -->
+-    <bool name="glow_snap">false</bool>
++    <bool name="glow_snap">true</bool>
+     <!-- The focus highlight glows in the focused app's colour on every tile, as the cinematic shelf does for the
+          dock, without cinematic_home. Can also be set with "app_glow": true in a theme's config.json. -->
+     <bool name="app_glow">false</bool>
+--- a/launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java
++++ b/launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java
+@@ -1835,8 +1835,7 @@
+     @Override
+     @SuppressWarnings("deprecation")
+     public void onBackPressed() {
+-        // Home screen: Back goes nowhere, unless back_opens_clock is on.
+-        if (backOpensClock) startActivity(new Intent(this, ClockActivity.class));
++        finish();  // In the preview, Back leaves the app.
+     }
+
+     // ---- glass highlight -------------------------------------------------------------------------
