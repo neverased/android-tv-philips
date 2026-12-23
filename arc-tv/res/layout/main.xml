@@ -1,0 +1,30 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_vertical"
+    android:paddingHorizontal="66dp" android:background="@drawable/backdrop">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="PHILIPS  65PUS7304  /  HDMI 1" android:textColor="#80EAD2"
+        android:letterSpacing="0.11" android:textSize="13sp" android:fontFamily="sans-serif-medium" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="Soundbar ARC" android:textColor="#FFFFFF" android:textSize="42sp"
+        android:fontFamily="sans-serif-medium" android:layout_marginTop="6dp" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="12dp" android:textSize="18sp" android:lineSpacingExtra="4dp"
+        android:textColor="#C8DDE1" android:text="Po wybudzeniu telewizor ma 20 sekund na połączenie z Samsungiem HW-N950. Jeśli nadal korzysta z własnych głośników, aplikacja może raz ponowić połączenie." />
+    <View android:layout_width="match_parent" android:layout_height="1dp"
+        android:background="#38515B" android:layout_marginVertical="25dp" />
+    <TextView android:id="@+id/state" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textColor="#80EAD2" android:textSize="21sp" android:fontFamily="sans-serif-medium" />
+    <TextView android:id="@+id/result" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textSize="17sp" android:textColor="#FFFFFF" android:layout_marginTop="7dp" android:minLines="2" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:layout_marginTop="26dp">
+        <Button android:id="@+id/toggle" android:layout_width="wrap_content" android:layout_height="50dp"
+            android:textAllCaps="false" android:background="@drawable/control"
+            android:textColor="@color/control_text" android:paddingHorizontal="26dp" android:textSize="16sp" />
+        <Button android:id="@+id/close" android:layout_width="wrap_content" android:layout_height="50dp"
+            android:layout_marginStart="14dp" android:text="Zamknij" android:textAllCaps="false"
+            android:background="@drawable/control" android:textColor="@color/control_text"
+            android:paddingHorizontal="26dp" android:textSize="16sp" />
+    </LinearLayout>
+</LinearLayout>
